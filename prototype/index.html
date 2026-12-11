@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Work order and checklist</title>
+<meta name="claude:search" content="A clickable tablet-first prototype of a paperless work order and battery build checklist app. Pick a customer appointment synced from an ERP, fill the work order, let the customer review and sign on screen, then run a step-by-step build checklist where a technician completes each step and a second person verifies it. Dark blue side rail, white panels, finger signature pads.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Red+Hat+Display:wght@600;700;800&family=Red+Hat+Text:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE work: a shipped tablet app for a battery workshop floor
+   IDEA the paper job card and the QC traveller sheet, turned into touch screens
+   PICTURE the working app itself: rail, live work order form, signature pad, step checklist
+   COLOUR oxford blue rail #0b1f4b, white panels, magenta #e0115f for actions and pending, green only for done
+   TYPE Red Hat Display for titles, Red Hat Text for everything else
+   LAYOUT laptop/tablet: left rail + content; phone: top bar + bottom tabs, single column */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6fb,#070f26);--panel:light-dark(#fff,#0f1a3a);--ink:light-dark(#0d1530,#e9edf8);--mute:light-dark(#5a6482,#9aa5c4);--line:light-dark(#dde2ee,#22305a);--rail:#0b1f4b;--acc:#e0115f;--accs:light-dark(#fde7ef,#3a0f22);--ok:#13865a;--oks:light-dark(#e2f5ec,#0d2c22);--soft:light-dark(#eef2ff,#16224a)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Red Hat Text",system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Red Hat Display",system-ui,sans-serif;letter-spacing:-.02em;line-height:1.1;margin:0}
+h1{font-size:clamp(28px,3.4vw,40px);font-weight:800}
+h2{font-size:22px;font-weight:700}
+h3{font-size:17px;font-weight:700}
+button,input,select,textarea{font:inherit;color:inherit}
+.app{display:grid;grid-template-columns:240px minmax(0,1fr);min-height:100%}
+.rail{background:var(--rail);color:#fff;padding:22px 14px;display:flex;flex-direction:column;gap:6px;position:sticky;top:0;height:100vh}
+.brand{display:flex;gap:10px;align-items:center;padding:0 8px 22px;font:800 19px "Red Hat Display",sans-serif}
+.brand svg{flex:none}
+.nav{display:flex;align-items:center;gap:12px;padding:12px;border-radius:10px;color:#c9d3f2;text-decoration:none;font-weight:600;min-height:48px}
+.nav:hover{background:#ffffff14;color:#fff}
+.nav.on{background:#fff;color:var(--rail)}
+.nav svg{flex:none}
+.sync{margin-top:auto;font-size:13px;color:#c9d3f2;padding:12px;border:1px solid #ffffff26;border-radius:10px}
+.sync b{color:#fff;display:block;font-size:14px}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:#3ddc97;margin-right:6px}
+main{padding:28px clamp(16px,3vw,40px) 96px;max-width:1240px;width:100%}
+.top{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:end;justify-content:space-between;margin-bottom:22px}
+.sub{color:var(--mute);margin:6px 0 0}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px}
+.grid{display:grid;gap:16px}
+.g2{grid-template-columns:repeat(2,minmax(0,1fr))}
+.g3{grid-template-columns:repeat(3,minmax(0,1fr))}
+.g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 20px;border-radius:10px;border:1px solid var(--line);background:var(--panel);font-weight:600;cursor:pointer;text-decoration:none}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:#fff}
+.btn.dark{background:var(--rail);border-color:var(--rail);color:#fff}
+.btn:focus-visible,.nav:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.stat b{display:block;font:800 clamp(30px,3.4vw,40px)/1 "Red Hat Display",sans-serif;margin-top:6px}
+.stat span{color:var(--mute);font-size:14px}
+.list{display:flex;flex-direction:column}
+.row{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;gap:14px;align-items:center;padding:14px 4px;border-top:1px solid var(--line);text-decoration:none;color:inherit;cursor:pointer}
+.row:first-child{border-top:0}
+.row:hover{background:var(--soft)}
+.when{font:700 17px "Red Hat Display",sans-serif;white-space:nowrap;width:4.5em}
+.meta{color:var(--mute);font-size:14px}
+.tag{font-size:13px;font-weight:600;padding:4px 10px;border-radius:99px;white-space:nowrap;background:var(--soft)}
+.tag.p{background:var(--accs);color:var(--acc)}
+.tag.d{background:var(--oks);color:var(--ok)}
+label{display:block;font-size:14px;font-weight:600;margin-bottom:6px}
+input,select,textarea{width:100%;min-height:48px;padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:var(--panel);font-size:16px}
+textarea{min-height:90px;resize:vertical}
+.req{color:var(--acc)}
+.steps{display:flex;gap:8px;margin-bottom:18px;flex-wrap:wrap}
+.step{flex:1 1 160px;padding:12px 14px;border-radius:10px;background:var(--panel);border:1px solid var(--line);font-weight:600;color:var(--mute)}
+.step.on{border-color:var(--acc);color:var(--ink);box-shadow:inset 0 -3px 0 var(--acc)}
+.step.done{color:var(--ok)}
+.pick{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}
+.appt{text-align:left;padding:16px;border-radius:12px;border:2px solid var(--line);background:var(--panel);cursor:pointer;min-height:110px}
+.appt.on{border-color:var(--acc);background:var(--accs)}
+.appt b{display:block;font-size:17px}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{min-height:44px;padding:0 16px;border-radius:99px;border:1px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600}
+.chip.on{background:var(--rail);border-color:var(--rail);color:#fff}
+.sheet{background:var(--panel);border:1px solid var(--line);border-radius:14px;overflow:hidden}
+.sheet header{background:var(--rail);color:#fff;padding:18px 22px;display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
+.sheet .body{padding:22px}
+dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px 24px;margin:0}
+dt{font-size:13px;color:var(--mute)}
+dd{margin:2px 0 0;font-weight:600}
+table{width:100%;border-collapse:collapse}
+th,td{text-align:left;padding:10px 8px;border-bottom:1px solid var(--line)}
+th{font-size:13px;color:var(--mute);font-weight:600}
+td.n,th.n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+.pad{position:relative;border:2px dashed var(--line);border-radius:12px;background:light-dark(#fff,#0b1430);height:200px;touch-action:none}
+.pad canvas{position:absolute;inset:0;width:100%;height:100%;cursor:crosshair}
+.pad .hint{position:absolute;left:18px;bottom:14px;color:var(--mute);font-size:14px;pointer-events:none;border-top:1px solid var(--mute);width:calc(100% - 36px);padding-top:6px}
+.pad.has .hint{opacity:.35}
+.bar{height:12px;border-radius:99px;background:var(--soft);overflow:hidden}
+.bar i{display:block;height:100%;background:var(--ok);transition:width .3s}
+.ck{display:grid;grid-template-columns:2.4em minmax(0,1fr) minmax(130px,170px) 150px 150px;gap:12px;align-items:center;padding:14px 0;border-top:1px solid var(--line)}
+.ck .no{font:800 18px "Red Hat Display",sans-serif;color:var(--mute)}
+.ck.done .no{color:var(--ok)}
+.tick{min-height:52px;border-radius:10px;border:2px solid var(--line);background:var(--panel);cursor:pointer;font-weight:600;font-size:14px;padding:4px 8px;line-height:1.2}
+.tick.on{border-color:var(--ok);background:var(--oks);color:var(--ok)}
+.tick small{display:block;font-weight:500;font-size:13px}
+.note{font-size:13px;color:var(--mute);margin-top:14px}
+.toast{position:fixed;left:50%;bottom:24px;transform:translate(-50%,140%);background:var(--rail);color:#fff;padding:14px 22px;border-radius:12px;font-weight:600;transition:transform .25s;z-index:9}
+.toast.show{transform:translate(-50%,0)}
+.flex{display:flex;gap:12px;flex-wrap:wrap;align-items:center}
+.between{justify-content:space-between}
+@media(prefers-reduced-motion:reduce){.toast,.bar i{transition:none}}
+@media(max-width:1000px){.ck{grid-template-columns:2.4em minmax(0,1fr) 1fr 1fr;}.ck .val{grid-column:2/-1}}
+@media(max-width:860px){.app{grid-template-columns:minmax(0,1fr)}.rail{position:fixed;inset:auto 0 0 0;height:auto;flex-direction:row;padding:6px;z-index:5;justify-content:space-around}.brand,.sync{display:none}.nav{flex-direction:column;gap:2px;font-size:12px;padding:6px 8px;min-height:56px}.g4{grid-template-columns:repeat(2,minmax(0,1fr))}.g3{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:600px){.g2{grid-template-columns:minmax(0,1fr)}.row{grid-template-columns:auto minmax(0,1fr)}.row .tag,.row .meta2{grid-column:2}.ck{grid-template-columns:2em minmax(0,1fr)}.ck>*:nth-child(n+3){grid-column:2}table{font-size:13px}}
+</style>
+</head>
+<body>
+<div class="app">
+  <nav class="rail" aria-label="Main">
+    <div class="brand"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><rect x="3" y="7" width="22" height="18" rx="3" fill="none" stroke="#fff" stroke-width="2.4"/><rect x="25" y="12" width="3" height="8" rx="1" fill="#fff"/><path d="M15 10l-4 7h4l-1 5 5-8h-4z" fill="#e0115f"/></svg>Shop floor</div>
+    <a class="nav" href="#overview" data-v="overview"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/></svg>Today</a>
+    <a class="nav" href="#work-orders" data-v="work-orders"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h9l4 4v14H6z"/><path d="M9 12h7M9 16h5"/></svg>Work orders</a>
+    <a class="nav" href="#checklists" data-v="checklists"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6l2 2 3-3M4 13l2 2 3-3M4 20l2 2 3-3"/><path d="M12 7h8M12 14h8M12 21h8"/></svg>Checklists</a>
+    <a class="nav" href="#customers" data-v="customers"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="9" cy="8" r="4"/><path d="M2 21c0-4 3-6 7-6s7 2 7 6M16 4a4 4 0 010 8M22 21c0-3-2-5-4-5.6"/></svg>Customers</a>
+    <div class="sync"><b><span class="dot"></span>Odoo connected</b>Appointments synced <span id="syncT"></span></div>
+  </nav>
+  <main id="view" tabindex="-1"></main>
+</div>
+<div class="toast" id="toast" role="status"></div>
+<script>
+{
+const $=s=>document.querySelector(s);
+const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const now=()=>new Date();
+const hm=d=>d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'});
+const dmy=d=>d.toLocaleDateString([], {day:'numeric',month:'short',year:'numeric'});
+
+// Sample data: stands in for Odoo res.partner + calendar.event records
+const appts=[
+ {id:'A-311',time:'09:00',name:'Nimal Perera',phone:'077 555 0142',email:'nimal.p@example.com',addr:'12 Lake Rd, Kandy',asset:'Toyota Prius 2016 · hybrid pack',ref:'S00418'},
+ {id:'A-312',time:'10:30',name:'Green Mobility (Pvt) Ltd',phone:'011 555 0198',email:'fleet@example.com',addr:'44 Industrial Zone, Biyagama',asset:'E-tuk fleet · 3 × 72V LiFePO4',ref:'S00421'},
+ {id:'A-313',time:'13:00',name:'Ayesha Fernando',phone:'071 555 0177',email:'ayesha.f@example.com',addr:'8/2 Temple Lane, Galle',asset:'Solar storage · 48V 200Ah',ref:'S00425'},
+ {id:'A-314',time:'15:30',name:'Ruwan Silva',phone:'076 555 0110',email:'ruwan.s@example.com',addr:'201 Main St, Negombo',asset:'Electric scooter · 60V pack',ref:'S00427'}
+];
+const services=['New battery build','Cell replacement','Capacity test','BMS replacement','Balancing','Repair & diagnosis'];
+const buildSteps=[
+ ['Incoming inspection of cells','Visual check for dents, leaks, swelling','V'],
+ ['Measure each cell voltage','All cells within ±0.02 V of each other','V'],
+ ['Internal resistance test','Record highest IR value','mΩ'],
+ ['Cell grouping & arrangement','Series/parallel layout matches drawing',''],
+ ['Busbar / nickel strip welding','Pull test on 3 random welds',''],
+ ['BMS wiring & sense leads','Sense lead order checked before connecting',''],
+ ['Insulation & fish-paper','No exposed edges at terminals',''],
+ ['Pack voltage after assembly','Matches nominal for configuration','V'],
+ ['Charge / discharge test','Capacity delivered','Ah'],
+ ['Final enclosure, label & QR','Serial number on label','']
+];
+const S={
+ wos:[
+  {no:'WO-2026-0142',cust:appts[0],svc:['Cell replacement','Balancing'],chem:'NiMH',volt:'201.6',cap:'6.5',cost:'185000',due:'2026-12-13',notes:'Hybrid warning light on since last week.',status:'Signed',signedAt:'09:24',signer:'Nimal Perera'},
+  {no:'WO-2026-0143',cust:appts[1],svc:['New battery build'],chem:'LiFePO4',volt:'72',cap:'105',cost:'1260000',due:'2026-12-18',notes:'Three packs; customer supplies enclosures.',status:'Awaiting signature'}
+ ],
+ cls:[{wo:'WO-2026-0142',title:'Hybrid pack · cell replacement',steps:buildSteps.map((s,i)=>({tech:i<6?'K. Jayasuriya':'',techT:i<6?'0'+(9+Math.floor(i/3))+':'+(10+i*7):'',ver:i<4?'S. Bandara':'',verT:i<4?'10:4'+i:'',val:i===1?'7.21':i===2?'18':''}))}],
+ draft:null,step:0
+};
+const techs=['K. Jayasuriya','M. Rathnayake','D. Herath'], qcs=['S. Bandara','P. Wijesinghe'];
+let me={tech:techs[0],qc:qcs[0]};
+$('#syncT').textContent='at '+hm(now());
+
+const toast=m=>{const t=$('#toast');t.textContent=m;t.classList.add('show');clearTimeout(t._h);t._h=setTimeout(()=>t.classList.remove('show'),2400)};
+const money=v=>'LKR '+Number(v||0).toLocaleString();
+const tag=s=>`<span class="tag ${s==='Signed'||s==='Complete'?'d':'p'}">${esc(s)}</span>`;
+const pct=c=>Math.round(c.steps.filter(s=>s.tech&&s.ver).length/c.steps.length*100);
+
+const V={};
+V.overview=()=>{const pend=S.wos.filter(w=>w.status!=='Signed').length;return `
+<div class="top"><div><h1>Today, ${esc(dmy(now()))}</h1><p class="sub">${appts.length} appointments from Odoo · ${pend} work order waiting for a customer signature</p></div>
+<a class="btn pri" href="#wo-new">+ New work order</a></div>
+<div class="grid g4" style="margin-bottom:16px">
+ ${[['Appointments today',appts.length],['Work orders open',S.wos.length],['Awaiting signature',pend],['Checklists running',S.cls.length]].map(([l,v])=>`<div class="panel stat"><span>${l}</span><b>${v}</b></div>`).join('')}
+</div>
+<div class="grid g2">
+ <div class="panel"><div class="flex between" style="margin-bottom:8px"><h2>Appointments</h2><span class="meta">from Odoo calendar</span></div>
+  <div class="list">${appts.map(a=>`<a class="row" href="#wo-new" data-appt="${a.id}"><span class="when">${a.time}</span><span><b>${esc(a.name)}</b><br><span class="meta">${esc(a.asset)}</span></span><span class="tag">${S.wos.some(w=>w.cust.id===a.id)?'Has WO':'Start WO'}</span><span></span></a>`).join('')}</div></div>
+ <div class="panel"><div class="flex between" style="margin-bottom:8px"><h2>Checklists on the floor</h2></div>
+  ${S.cls.map(c=>`<a class="row" href="#checklist-0" style="grid-template-columns:minmax(0,1fr) auto"><span><b>${esc(c.wo)}</b> · ${esc(c.title)}<div class="bar" style="margin-top:10px"><i style="width:${pct(c)}%"></i></div></span><span class="tag ${pct(c)===100?'d':'p'}">${pct(c)}%</span></a>`).join('')}
+  <p class="note">A step counts as done only when the technician has completed it and a second person has verified it.</p></div>
+</div>`};
+
+V['work-orders']=()=>`
+<div class="top"><div><h1>Work orders</h1><p class="sub">Every job card, signed by the customer on the tablet</p></div><a class="btn pri" href="#wo-new">+ New work order</a></div>
+<div class="panel scroll"><table><thead><tr><th>No.</th><th>Customer</th><th>Service</th><th>Due</th><th class="n">Estimate</th><th>Status</th></tr></thead><tbody>
+${S.wos.map((w,i)=>`<tr style="cursor:pointer" data-open="${i}"><td><b>${esc(w.no)}</b></td><td>${esc(w.cust.name)}</td><td>${esc(w.svc.join(', '))}</td><td style="white-space:nowrap">${esc(w.due)}</td><td class="n">${money(w.cost)}</td><td>${tag(w.status)}</td></tr>`).join('')}
+</tbody></table></div>`;
+
+V.customers=()=>`
+<div class="top"><div><h1>Customers</h1><p class="sub">Read from Odoo contacts. Edit customer details in Odoo; they sync here.</p></div><button class="btn" id="resync">Sync now</button></div>
+<div class="panel scroll"><table><thead><tr><th>Name</th><th>Phone</th><th>Address</th><th>Odoo ref</th></tr></thead><tbody>
+${appts.map(a=>`<tr><td><b>${esc(a.name)}</b><br><span class="meta">${esc(a.email)}</span></td><td style="white-space:nowrap">${esc(a.phone)}</td><td>${esc(a.addr)}</td><td>${esc(a.ref)}</td></tr>`).join('')}
+</tbody></table></div>`;
+
+V.checklists=()=>`
+<div class="top"><div><h1>Build checklists</h1><p class="sub">Step-by-step battery build: technician does it, a second person checks it</p></div><button class="btn pri" id="newCl">+ Start checklist for WO-2026-0143</button></div>
+<div class="grid">${S.cls.map((c,i)=>`<a class="panel row" style="grid-template-columns:minmax(0,1fr) auto;border:1px solid var(--line)" href="#checklist-${i}"><span><h3>${esc(c.wo)} · ${esc(c.title)}</h3><div class="bar" style="margin-top:12px"><i style="width:${pct(c)}%"></i></div><span class="meta">${c.steps.filter(s=>s.tech&&s.ver).length} of ${c.steps.length} steps verified</span></span><span class="tag ${pct(c)===100?'d':'p'}">${pct(c)===100?'Complete':'In progress'}</span></a>`).join('')}</div>`;
+
+const newDraft=a=>({no:'WO-2026-0'+(142+S.wos.length),cust:a||null,svc:[],chem:'LiFePO4',volt:'',cap:'',cost:'',due:'',notes:'',status:'Draft'});
+V['wo-new']=()=>{const d=S.draft||(S.draft=newDraft()),st=S.step;
+const steps=['1  Customer','2  Job details','3  Customer review & sign'];
+let body='';
+if(st===0)body=`<div class="panel"><div class="flex between" style="margin-bottom:14px"><h2>Choose today's appointment</h2><span class="meta">Odoo calendar</span></div>
+ <div class="pick">${appts.map(a=>`<button class="appt ${d.cust&&d.cust.id===a.id?'on':''}" data-pick="${a.id}"><span class="meta">${a.time} · ${a.ref}</span><b>${esc(a.name)}</b><span class="meta">${esc(a.asset)}</span></button>`).join('')}</div>
+ ${d.cust?`<div class="panel" style="margin-top:16px;background:var(--soft);border:0"><h3 style="margin-bottom:10px">Filled from Odoo</h3><dl><div><dt>Name</dt><dd>${esc(d.cust.name)}</dd></div><div><dt>Phone</dt><dd>${esc(d.cust.phone)}</dd></div><div><dt>Email</dt><dd>${esc(d.cust.email)}</dd></div><div><dt>Address</dt><dd>${esc(d.cust.addr)}</dd></div></dl></div>`:''}
+ <div class="flex between" style="margin-top:18px"><span class="meta">Walk-in? Register them in Odoo first, then tap Sync.</span><button class="btn pri" data-go="1" ${d.cust?'':'disabled'}>Next: job details</button></div></div>`;
+if(st===1)body=`<div class="panel"><h2 style="margin-bottom:16px">Job details for ${esc(d.cust.name)}</h2>
+ <label>Service <span class="req">*</span></label><div class="chips" style="margin-bottom:18px">${services.map(s=>`<button class="chip ${d.svc.includes(s)?'on':''}" data-svc="${esc(s)}">${esc(s)}</button>`).join('')}</div>
+ <div class="grid g3"><div><label for="f-asset">Vehicle / equipment</label><input id="f-asset" data-f="asset" value="${esc(d.cust.asset)}" disabled></div>
+ <div><label for="f-chem">Chemistry</label><select id="f-chem" data-f="chem">${['LiFePO4','Li-ion NMC','NiMH','Lead acid'].map(c=>`<option ${c===d.chem?'selected':''}>${c}</option>`).join('')}</select></div>
+ <div><label for="f-volt">Nominal voltage (V)</label><input id="f-volt" data-f="volt" inputmode="decimal" value="${esc(d.volt)}" placeholder="48"></div>
+ <div><label for="f-cap">Capacity (Ah)</label><input id="f-cap" data-f="cap" inputmode="decimal" value="${esc(d.cap)}" placeholder="200"></div>
+ <div><label for="f-cost">Estimate (LKR) <span class="req">*</span></label><input id="f-cost" data-f="cost" inputmode="numeric" value="${esc(d.cost)}" placeholder="450000"></div>
+ <div><label for="f-due">Ready by <span class="req">*</span></label><input id="f-due" type="date" data-f="due" value="${esc(d.due)}"></div></div>
+ <div style="margin-top:16px"><label for="f-notes">Customer complaint / notes</label><textarea id="f-notes" data-f="notes" placeholder="What the customer reported">${esc(d.notes)}</textarea></div>
+ <div class="flex between" style="margin-top:18px"><button class="btn" data-go="0">Back</button><button class="btn pri" data-go="2">Next: hand tablet to customer</button></div></div>`;
+if(st===2)body=`<div class="sheet"><header><div><h2>Work order ${esc(d.no)}</h2><span style="opacity:.8">Please check the details below and sign</span></div><div style="text-align:right"><b>${esc(dmy(now()))}</b><br><span style="opacity:.8">Odoo ${esc(d.cust.ref)}</span></div></header><div class="body">
+ <dl><div><dt>Customer</dt><dd>${esc(d.cust.name)}</dd></div><div><dt>Phone</dt><dd>${esc(d.cust.phone)}</dd></div><div><dt>Address</dt><dd>${esc(d.cust.addr)}</dd></div><div><dt>Vehicle / equipment</dt><dd>${esc(d.cust.asset)}</dd></div></dl>
+ <div class="scroll" style="margin:20px 0"><table><thead><tr><th>Work to be done</th><th>Battery</th><th>Ready by</th><th class="n">Estimate</th></tr></thead><tbody><tr><td>${esc(d.svc.join(', '))}</td><td>${esc(d.chem)} ${d.volt?esc(d.volt)+' V':''} ${d.cap?esc(d.cap)+' Ah':''}</td><td style="white-space:nowrap">${esc(d.due)}</td><td class="n"><b>${money(d.cost)}</b></td></tr></tbody></table></div>
+ ${d.notes?`<p><b>Notes:</b> ${esc(d.notes)}</p>`:''}
+ <p class="meta">I authorise the work above. The estimate may change after diagnosis; I will be contacted before any extra work. Batteries not collected within 30 days of completion may incur storage charges.</p>
+ <label style="margin-top:12px"><input type="checkbox" id="agree" style="width:24px;min-height:24px;vertical-align:middle;margin-right:8px">I have read and agree to the terms</label>
+ <div class="grid g2" style="margin-top:12px"><div><label for="signer">Signed by</label><input id="signer" value="${esc(d.cust.name)}"></div><div></div></div>
+ <div class="pad" id="pad" style="margin-top:14px"><canvas></canvas><span class="hint">Customer signature: sign here with your finger</span></div>
+ <div class="flex between" style="margin-top:18px"><div class="flex"><button class="btn" data-go="1">Back</button><button class="btn" id="clear">Clear signature</button></div><button class="btn pri" id="submit">Confirm & sign</button></div></div></div>`;
+return `<div class="top"><div><h1>New work order</h1><p class="sub">${esc(d.no)} · replaces the paper job card</p></div><a class="btn" href="#work-orders">Cancel</a></div>
+<div class="steps">${steps.map((s,i)=>`<div class="step ${i===st?'on':i<st?'done':''}">${s}</div>`).join('')}</div>${body}`};
+
+V.wo=i=>{const w=S.wos[i];if(!w)return V['work-orders']();return `
+<div class="top"><div><h1>${esc(w.no)}</h1><p class="sub">${esc(w.cust.name)} · ${tag(w.status)}</p></div><div class="flex"><a class="btn" href="#work-orders">All work orders</a>${w.status==='Signed'?`<button class="btn dark" id="mkCl" data-i="${i}">Start build checklist</button>`:''}</div></div>
+<div class="sheet"><header><h2>Job card</h2><span>${w.signedAt?'Signed '+esc(w.signedAt)+' by '+esc(w.signer):'Not signed yet'}</span></header><div class="body">
+<dl><div><dt>Phone</dt><dd>${esc(w.cust.phone)}</dd></div><div><dt>Equipment</dt><dd>${esc(w.cust.asset)}</dd></div><div><dt>Service</dt><dd>${esc(w.svc.join(', '))}</dd></div><div><dt>Battery</dt><dd>${esc(w.chem)} ${esc(w.volt)} V ${esc(w.cap)} Ah</dd></div><div><dt>Ready by</dt><dd>${esc(w.due)}</dd></div><div><dt>Estimate</dt><dd>${money(w.cost)}</dd></div></dl>
+${w.sig?`<div style="margin-top:18px"><dt>Customer signature</dt><img src="${w.sig}" alt="Customer signature" style="max-width:360px;width:100%;border-bottom:1px solid var(--line)"></div>`:''}
+<p class="note">On save, the signed PDF is attached to the customer's record in Odoo.</p></div></div>`};
+
+V.checklist=i=>{const c=S.cls[i];if(!c)return V.checklists();const p=pct(c);return `
+<div class="top"><div><h1>${esc(c.wo)} build checklist</h1><p class="sub">${esc(c.title)}</p></div><a class="btn" href="#checklists">All checklists</a></div>
+<div class="panel" style="margin-bottom:16px"><div class="grid g3" style="align-items:end">
+ <div><label for="who-t">Technician on this tablet</label><select id="who-t">${techs.map(t=>`<option ${t===me.tech?'selected':''}>${t}</option>`).join('')}</select></div>
+ <div><label for="who-q">Checked by</label><select id="who-q">${qcs.map(t=>`<option ${t===me.qc?'selected':''}>${t}</option>`).join('')}</select></div>
+ <div><span class="meta">${c.steps.filter(s=>s.tech&&s.ver).length} of ${c.steps.length} verified</span><div class="bar" style="margin-top:8px"><i style="width:${p}%"></i></div></div></div></div>
+<div class="panel"><div class="ck" style="border:0;padding-top:0"><span></span><span class="meta">Step</span><span class="meta val">Reading</span><span class="meta">Done by</span><span class="meta">Checked by</span></div>
+${buildSteps.map(([t,h,u],k)=>{const s=c.steps[k];return `<div class="ck ${s.tech&&s.ver?'done':''}"><span class="no">${k+1}</span><span><b>${esc(t)}</b><br><span class="meta">${esc(h)}</span></span>
+<span class="val">${u?`<input aria-label="Reading for step ${k+1} in ${u}" inputmode="decimal" data-val="${k}" value="${esc(s.val)}" placeholder="${u}">`:''}</span>
+<button class="tick ${s.tech?'on':''}" data-tech="${k}">${s.tech?`✓ ${esc(s.tech)}<small>${esc(s.techT)}</small>`:'Mark done'}</button>
+<button class="tick ${s.ver?'on':''}" data-ver="${k}" ${s.tech?'':'disabled'}>${s.ver?`✓ ${esc(s.ver)}<small>${esc(s.verT)}</small>`:'Verify'}</button></div>`}).join('')}
+</div>
+<div class="panel" style="margin-top:16px"><h2 style="margin-bottom:12px">Final sign-off</h2><div class="grid g2">
+ <div><label>Technician</label><div class="pad" id="padT"><canvas></canvas><span class="hint">Technician signature</span></div></div>
+ <div><label>Quality check</label><div class="pad" id="padQ"><canvas></canvas><span class="hint">Checker signature</span></div></div></div>
+ <div class="flex between" style="margin-top:16px"><span class="meta">${p===100?'All steps verified. Ready to close.':'Sign-off unlocks when every step is verified.'}</span><button class="btn pri" id="closeCl" ${p===100?'':'disabled'}>Close checklist & update Odoo</button></div></div>`};
+
+const pads={};
+const mkPad=id=>{const box=document.getElementById(id);if(!box)return;const cv=box.querySelector('canvas'),ctx=cv.getContext('2d');let drawing=false,has=false;
+ const fit=()=>{const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=r.width*d;cv.height=r.height*d;ctx.scale(d,d);ctx.lineWidth=2.6;ctx.lineCap='round';ctx.lineJoin='round';ctx.strokeStyle=getComputedStyle(document.body).color};
+ fit();const pt=e=>{const r=cv.getBoundingClientRect();return[e.clientX-r.left,e.clientY-r.top]};
+ cv.onpointerdown=e=>{drawing=true;cv.setPointerCapture(e.pointerId);const[x,y]=pt(e);ctx.beginPath();ctx.moveTo(x,y)};
+ cv.onpointermove=e=>{if(!drawing)return;const[x,y]=pt(e);ctx.lineTo(x,y);ctx.stroke();if(!has){has=true;box.classList.add('has')}};
+ cv.onpointerup=cv.onpointercancel=()=>drawing=false;
+ pads[id]={has:()=>has,clear:()=>{ctx.clearRect(0,0,cv.width,cv.height);has=false;box.classList.remove('has')},url:()=>cv.toDataURL()}};
+
+const render=()=>{const h=(location.hash||'#overview').slice(1);let m=h.match(/^(wo|checklist)-(\d+)$/);
+ $('#view').innerHTML=m?V[m[1]](+m[2]):(V[h]||V.overview)();
+ const base=m?(m[1]==='wo'?'work-orders':'checklists'):h==='wo-new'?'work-orders':h;
+ document.querySelectorAll('.nav').forEach(n=>n.classList.toggle('on',n.dataset.v===base));
+ ['pad','padT','padQ'].forEach(mkPad)};
+
+document.addEventListener('click',e=>{const t=e.target.closest('button,a,tr');if(!t)return;const d=t.dataset;
+ if(d.appt){S.draft=newDraft(appts.find(a=>a.id===d.appt));S.step=0}
+ if(t.matches('a[href="#wo-new"]')&&!d.appt){S.draft=null;S.step=0}
+ if(d.pick){S.draft.cust=appts.find(a=>a.id===d.pick);render()}
+ if(d.svc){const s=S.draft.svc,i=s.indexOf(d.svc);i<0?s.push(d.svc):s.splice(i,1);render()}
+ if(d.go){const g=+d.go,dr=S.draft;if(g===2&&(!dr.svc.length||!dr.cost||!dr.due)){toast('Choose a service, an estimate and a ready-by date');return}S.step=g;render();scrollTo(0,0)}
+ if(t.id==='clear')pads.pad.clear();
+ if(t.id==='submit'){if(!$('#agree').checked){toast('Customer must tick the terms box');return}if(!pads.pad.has()){toast('Signature needed');return}
+  const dr=S.draft;Object.assign(dr,{status:'Signed',signedAt:hm(now()),signer:$('#signer').value,sig:pads.pad.url()});S.wos.unshift(dr);S.draft=null;S.step=0;toast('Signed. Copy sent to Odoo and emailed to customer');location.hash='wo-0'}
+ if(d.open)location.hash='wo-'+d.open;
+ if(t.id==='mkCl'||t.id==='newCl'){const w=t.id==='mkCl'?S.wos[+d.i]:S.wos.find(w=>w.no==='WO-2026-0143');S.cls.unshift({wo:w.no,title:w.svc.join(', '),steps:buildSteps.map(()=>({tech:'',techT:'',ver:'',verT:'',val:''}))});location.hash='checklist-0';render()}
+ const ci=+((location.hash.match(/checklist-(\d+)/)||[])[1]);
+ if(d.tech!==undefined){const s=S.cls[ci].steps[+d.tech];if(s.tech){s.tech=s.techT=s.ver=s.verT=''}else{s.tech=me.tech;s.techT=hm(now())}render()}
+ if(d.ver!==undefined){const s=S.cls[ci].steps[+d.ver];if(s.ver){s.ver=s.verT=''}else if(me.qc===me.tech){toast('The checker must be a different person')}else{s.ver=me.qc;s.verT=hm(now())}render()}
+ if(t.id==='closeCl'){if(!pads.padT.has()||!pads.padQ.has()){toast('Both signatures needed');return}toast('Checklist closed. PDF attached to the work order in Odoo')}
+ if(t.id==='resync'){$('#syncT').textContent='at '+hm(now());toast('Synced '+appts.length+' customers from Odoo')}
+});
+document.addEventListener('input',e=>{const t=e.target;if(t.dataset.f&&S.draft)S.draft[t.dataset.f]=t.value;if(t.dataset.val!==undefined){const ci=+location.hash.match(/checklist-(\d+)/)[1];S.cls[ci].steps[+t.dataset.val].val=t.value}});
+document.addEventListener('change',e=>{if(e.target.id==='who-t')me.tech=e.target.value;if(e.target.id==='who-q')me.qc=e.target.value});
+addEventListener('hashchange',render);
+render();
+}
+</script>
+</body>
+</html>
